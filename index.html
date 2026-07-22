@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>AURA — AI Voice Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+/* ============================= TOKENS ============================= */
+:root{
+  --on-secondary-fixed:#1a1c1c; --outline-variant:#3b4a47; --primary-fixed-dim:#24dec9;
+  --error-container:#93000a; --on-secondary:#2f3131; --surface-bright:#333b39;
+  --outline:#849490; --on-primary:#003731; --on-background:#dce4e1;
+  --surface-container-lowest:#08100e; --on-error:#690005; --secondary:#c6c6c7;
+  --secondary-container:#454747; --on-error-container:#ffdad6;
+  --surface-container-high:#242b2a; --surface-container-highest:#2f3635;
+  --surface:#0d1513; --on-primary-container:#005a50; --surface-dim:#0d1513;
+  --on-surface-variant:#bacac6; --surface-tint:#24dec9; --on-secondary-container:#b4b5b5;
+  --primary-container:#16d9c4; --on-tertiary-fixed:#2b1700;
+  --primary:#4df6e0; --surface-container-low:#161d1b; --on-surface:#dce4e1;
+  --inverse-primary:#006b5f; --surface-variant:#2f3635; --background:#0d1513;
+  --error:#ffb4ab; --surface-container:#1a211f; --danger:#ff6b6b;
+  --font-display:"Geist",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --radius-full:9999px; --radius-xl:0.9rem; --radius-lg:0.65rem;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;height:100%;}
+body{
+  font-family:var(--font-display);
+  background-color:#050505;
+  color:var(--on-surface);
+  min-height:100dvh;
+  overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+.material-symbols-outlined{
+  font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24;
+  vertical-align:middle; line-height:1; user-select:none;
+}
+.fill{ font-variation-settings:'FILL' 1,'wght' 400,'GRAD' 0,'opsz' 24; }
+button{ font-family:inherit; cursor:pointer; border:none; background:none; color:inherit; }
+input,select,textarea{ font-family:inherit; }
+a{ color:inherit; text-decoration:none; }
+::-webkit-scrollbar{ width:6px; height:6px; }
+::-webkit-scrollbar-thumb{ background:rgba(255,255,255,0.12); border-radius:99px; }
+.hide-scrollbar::-webkit-scrollbar{ display:none; }
+
+.bg-radial-glow{
+  background: radial-gradient(circle at 50% 30%, rgba(77,246,224,0.09) 0%, rgba(5,5,5,1) 68%);
+}
+.glass-panel{
+  background: rgba(15,15,16,0.7);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255,255,255,0.08);
+}
+.orb-glow{
+  box-shadow: 0 0 80px 20px rgba(77,246,224,0.15);
+  animation: pulse-glow 4s ease-in-out infinite alternate;
+}
+@keyframes pulse-glow{
+  0%{ box-shadow:0 0 60px 10px rgba(77,246,224,0.10); transform:scale(0.98); }
+  100%{ box-shadow:0 0 100px 30px rgba(77,246,224,0.25); transform:scale(1.02); }
+}
+@keyframes pulse-listen{
+  0%,100%{ box-shadow:0 0 60px 14px rgba(77,246,224,0.22); transform:scale(1); }
+  50%{ box-shadow:0 0 120px 40px rgba(77,246,224,0.4); transform:scale(1.06); }
+}
+@keyframes spin-slow{ from{transform:rotate(0deg);} to{transform:rotate(360deg);} }
+@keyframes fade-in{ from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);} }
+@keyframes bar-bounce{ 0%,100%{ transform:scaleY(0.3);} 50%{ transform:scaleY(1);} }
+
+.fade-in{ animation: fade-in 0.4s ease both; }
+
+/* app shell */
+#app{ position:relative; min-height:100dvh; display:flex; flex-direction:column; }
+.screen{ display:none; }
+.screen.active{ display:flex; flex-direction:column; flex:1; }
+
+/* top bar (mobile) */
+.topbar{
+  position:fixed; top:0; left:0; width:100%; z-index:40;
+  background:rgba(13,21,19,0.75); backdrop-filter:blur(20px);
+  border-bottom:1px solid rgba(255,255,255,0.08);
+  display:flex; align-items:center; justify-content:space-between;
+  padding:0 20px; height:64px;
+}
+.topbar h1{ font-size:22px; letter-spacing:-0.02em; color:var(--primary); font-weight:600; margin:0; }
+.icon-btn{ display:flex; align-items:center; justify-content:center; width:40px; height:40px; border-radius:99px; color:var(--on-surface-variant); transition:opacity .2s; }
+.icon-btn:hover{ opacity:.8; background:rgba(255,255,255,0.05); }
+.avatar{ width:32px; height:32px; border-radius:99px; background:linear-gradient(135deg,var(--primary),#0a4a42); display:flex; align-items:center; justify-content:center; font-weight:600; color:#00201c; font-size:13px; overflow:hidden; }
+
+/* bottom nav (mobile) */
+.bottom-nav{
+  position:fixed; bottom:0; left:0; width:100%; z-index:40;
+  display:flex; justify-content:space-around; align-items:center;
+  padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 14px);
+  background:rgba(8,16,14,0.85); backdrop-filter:blur(24px);
+  border-top:1px solid rgba(255,255,255,0.06);
+  border-radius:18px 18px 0 0;
+}
+.nav-item{ display:flex; flex-direction:column; align-items:center; gap:2px; font-size:11px; color:var(--on-surface-variant); flex:1; padding:4px; transition:color .2s; }
+.nav-item.active{ color:var(--primary); }
+.nav-item .material-symbols-outlined{ font-size:22px; }
+
+/* desktop side nav */
+.side-nav{
+  display:none; position:fixed; left:0; top:0; height:100%; width:280px; z-index:40;
+  background:rgba(13,21,19,0.92); backdrop-filter:blur(20px);
+  border-right:1px solid rgba(255,255,255,0.08);
+  flex-direction:column; padding:20px;
+}
+.side-nav .profile{ display:flex; align-items:center; gap:12px; margin:8px 0 24px; }
+.side-nav .profile-name{ font-size:15px; }
+.side-nav .profile-sub{ font-size:11px; color:var(--on-surface-variant); }
+.side-link{ display:flex; align-items:center; gap:14px; padding:12px 14px; border-radius:12px; color:var(--on-surface); font-size:14px; transition:background .2s,color .2s; margin-bottom:4px;}
+.side-link:hover{ background:rgba(255,255,255,0.05); }
+.side-link.active{ background:rgba(77,246,224,0.08); color:var(--primary); font-weight:600; }
+.side-spacer{ display:none; width:280px; flex-shrink:0; }
+
+@media (min-width:900px){
+  .topbar, .bottom-nav{ display:none; }
+  .side-nav{ display:flex; }
+  .side-spacer{ display:block; }
+  .main-content{ padding-top:32px !important; }
+}
+
+.main-content{ flex:1; display:flex; flex-direction:column; width:100%; max-width:1100px; margin:0 auto; padding:88px 20px 110px; position:relative; z-index:10; }
+
+/* buttons */
+.btn-primary{
+  background:var(--primary); color:#00201c; font-weight:600; border-radius:99px;
+  padding:14px 28px; font-size:15px; display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  transition:transform .15s, opacity .2s;
+}
+.btn-primary:hover{ opacity:.92; }
+.btn-primary:active{ transform:scale(0.97); }
+.btn-secondary{
+  background:rgba(255,255,255,0.06); color:var(--on-surface); border:1px solid rgba(255,255,255,0.1);
+  border-radius:99px; padding:14px 28px; font-size:15px; display:inline-flex; align-items:center; justify-content:center; gap:8px;
+}
+.btn-ghost{ color:var(--on-surface-variant); font-size:14px; padding:10px 16px; }
+.chip{
+  padding:11px 18px; border-radius:99px; font-size:14px; display:inline-flex; align-items:center; gap:8px;
+}
+
+/* ============================= SPLASH ============================= */
+#screen-splash{ align-items:center; justify-content:center; min-height:100dvh; text-align:center; }
+.splash-logo{ width:120px; height:120px; border-radius:50%; background:var(--surface-container-high); display:flex; align-items:center; justify-content:center; position:relative; }
+.splash-logo::before{ content:""; position:absolute; inset:-14px; border-radius:50%; border:1px solid rgba(77,246,224,0.25); animation:spin-slow 6s linear infinite; }
+.splash-title{ font-size:34px; letter-spacing:-0.02em; margin-top:28px; color:var(--primary); font-weight:600; }
+.splash-sub{ font-size:13px; color:var(--on-surface-variant); margin-top:10px; letter-spacing:0.08em; text-transform:uppercase; }
+.splash-bar{ width:160px; height:3px; border-radius:99px; background:rgba(255,255,255,0.08); margin-top:26px; overflow:hidden; }
+.splash-bar-fill{ height:100%; width:0%; background:var(--primary); border-radius:99px; transition:width 1.8s ease; }
+
+/* ============================= ONBOARDING ============================= */
+#screen-onboarding{ min-height:100dvh; }
+.onb-wrap{ flex:1; display:flex; flex-direction:column; padding:24px; max-width:520px; margin:0 auto; width:100%; }
+.onb-skip{ align-self:flex-end; }
+.onb-slides{ flex:1; position:relative; display:flex; align-items:center; justify-content:center; }
+.onb-slide{ display:none; text-align:center; animation:fade-in .4s ease; }
+.onb-slide.active{ display:block; }
+.onb-icon{ width:104px; height:104px; border-radius:50%; margin:0 auto 28px; background:var(--surface-container-high); display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,0.06); }
+.onb-icon .material-symbols-outlined{ font-size:44px; color:var(--primary); }
+.onb-title{ font-size:26px; font-weight:600; margin:0 0 12px; }
+.onb-desc{ font-size:15px; color:var(--on-surface-variant); line-height:1.6; max-width:340px; margin:0 auto; }
+.onb-dots{ display:flex; justify-content:center; gap:8px; margin:28px 0; }
+.onb-dot{ width:7px; height:7px; border-radius:99px; background:rgba(255,255,255,0.18); transition:all .25s; }
+.onb-dot.active{ width:22px; background:var(--primary); }
+
+/* ============================= MIC PERMISSION ============================= */
+#screen-mic{ align-items:center; justify-content:center; min-height:100dvh; text-align:center; padding:24px; }
+.mic-card{ max-width:380px; }
+.mic-orb{ width:110px; height:110px; border-radius:50%; background:var(--surface-container-high); border:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:center; margin:0 auto 26px; }
+.mic-orb .material-symbols-outlined{ font-size:46px; color:var(--primary); }
+.mic-title{ font-size:24px; font-weight:600; margin-bottom:10px; }
+.mic-desc{ font-size:14px; color:var(--on-surface-variant); line-height:1.6; margin-bottom:26px; }
+.mic-note{ display:flex; align-items:center; gap:8px; justify-content:center; font-size:12px; color:var(--on-surface-variant); margin-top:18px; }
+
+/* ============================= HOME ============================= */
+.greet-title{ font-size:34px; font-weight:600; letter-spacing:-0.02em; margin:0 0 6px; }
+.greet-sub{ font-size:18px; color:var(--on-surface-variant); opacity:.85; margin:0; }
+.orb-zone{ flex:1; display:flex; align-items:center; justify-content:center; margin:40px 0; min-height:200px; }
+.orb-outer{ width:190px; height:190px; border-radius:50%; background:var(--surface-container-high); border:1px solid rgba(255,255,255,0.05); display:flex; align-items:center; justify-content:center; cursor:pointer; transition:transform .4s; }
+.orb-outer:hover{ transform:scale(1.04); }
+.orb-inner{ width:130px; height:130px; border-radius:50%; background:var(--surface); border:1px solid rgba(255,255,255,0.1); display:flex; align-items:center; justify-content:center; position:relative; }
+.orb-inner .material-symbols-outlined{ font-size:48px; color:var(--primary); }
+.suggested-label{ font-size:11px; letter-spacing:0.12em; text-transform:uppercase; color:var(--on-surface-variant); margin-bottom:12px; padding-left:2px; }
+.chip-row{ display:flex; flex-wrap:wrap; gap:10px; }
+
+/* ============================= VOICE OVERLAY ============================= */
+#voice-overlay{
+  position:fixed; inset:0; z-index:100; background:#050505;
+  display:none; flex-direction:column;
+}
+#voice-overlay.active{ display:flex; }
+.voice-top{ display:flex; align-items:center; justify-content:space-between; padding:20px 20px 8px; }
+.voice-top .brand{ font-size:16px; font-weight:600; color:var(--primary); }
+.voice-transcript{ flex:1; overflow-y:auto; padding:12px 20px; display:flex; flex-direction:column; gap:16px; max-width:720px; margin:0 auto; width:100%; }
+.msg{ max-width:82%; padding:13px 17px; border-radius:18px; font-size:15px; line-height:1.55; animation:fade-in .3s ease; }
+.msg.user{ align-self:flex-end; background:var(--primary); color:#00201c; border-bottom-right-radius:4px; }
+.msg.ai{ align-self:flex-start; background:var(--surface-container-high); color:var(--on-surface); border-bottom-left-radius:4px; }
+.msg.system-note{ align-self:center; color:var(--on-surface-variant); font-size:12px; background:none; padding:4px; }
+
+.voice-stage{ display:flex; flex-direction:column; align-items:center; justify-content:center; padding:26px 20px 10px; gap:18px; }
+.voice-caption{ font-size:15px; color:var(--on-surface-variant); min-height:22px; text-align:center; max-width:520px; }
+.voice-orb-wrap{ width:150px; height:150px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:var(--surface-container-high); border:1px solid rgba(255,255,255,0.06); position:relative; }
+.voice-orb-wrap.listening{ animation:pulse-listen 1.4s ease-in-out infinite; }
+.voice-orb-wrap.thinking .spinner{ position:absolute; inset:8px; border-radius:50%; border:2px solid rgba(77,246,224,0.15); border-top-color:var(--primary); animation:spin-slow 1.1s linear infinite; }
+.voice-orb-wrap.speaking{ box-shadow:0 0 70px 18px rgba(77,246,224,0.28); }
+.voice-orb-inner{ width:96px; height:96px; border-radius:50%; background:var(--surface); display:flex; align-items:center; justify-content:center; }
+.voice-orb-inner .material-symbols-outlined{ font-size:38px; color:var(--primary); }
+.bars{ display:flex; align-items:center; gap:4px; height:34px; }
+.bars span{ width:4px; height:100%; background:var(--primary); border-radius:99px; animation:bar-bounce 0.9s ease-in-out infinite; opacity:.85; }
+.bars span:nth-child(2){ animation-delay:.1s; } .bars span:nth-child(3){ animation-delay:.2s; }
+.bars span:nth-child(4){ animation-delay:.3s; } .bars span:nth-child(5){ animation-delay:.15s; }
+
+.voice-controls{ display:flex; align-items:center; justify-content:center; gap:20px; padding:20px 20px 14px; }
+.ctrl-btn{ width:52px; height:52px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,0.06); color:var(--on-surface); }
+.ctrl-btn.big{ width:64px; height:64px; background:var(--primary); color:#00201c; }
+.ctrl-btn.danger{ color:var(--danger); }
+.voice-textbar{ display:flex; align-items:center; gap:10px; padding:8px 20px calc(env(safe-area-inset-bottom,0px) + 18px); max-width:720px; margin:0 auto; width:100%; }
+.voice-textbar input{ flex:1; background:var(--surface-container-high); border:1px solid rgba(255,255,255,0.08); border-radius:99px; padding:13px 18px; color:var(--on-surface); font-size:14px; outline:none; }
+.voice-textbar input:focus{ border-color:rgba(77,246,224,0.4); }
+.send-btn{ width:44px; height:44px; border-radius:50%; background:var(--primary); color:#00201c; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+
+/* ============================= HISTORY ============================= */
+.section-title{ font-size:26px; font-weight:600; margin:0 0 20px; }
+.search-row{ display:flex; gap:10px; margin-bottom:22px; }
+.search-box{ flex:1; display:flex; align-items:center; gap:10px; background:var(--surface-container-high); border:1px solid rgba(255,255,255,0.08); border-radius:99px; padding:11px 16px; color:var(--on-surface-variant); }
+.search-box input{ background:none; border:none; outline:none; color:var(--on-surface); flex:1; font-size:14px; }
+.filter-btn{ width:44px; height:44px; border-radius:99px; background:var(--surface-container-high); border:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:center; color:var(--on-surface-variant); flex-shrink:0; }
+.hist-group-label{ font-size:12px; text-transform:uppercase; letter-spacing:.1em; color:var(--on-surface-variant); margin:22px 0 10px; }
+.hist-item{ display:flex; gap:14px; padding:15px; border-radius:14px; background:var(--surface-container-low); border:1px solid rgba(255,255,255,0.05); margin-bottom:10px; align-items:flex-start; transition:background .2s; }
+.hist-item:hover{ background:var(--surface-container-high); }
+.hist-icon{ width:40px; height:40px; border-radius:10px; background:rgba(77,246,224,0.1); display:flex; align-items:center; justify-content:center; color:var(--primary); flex-shrink:0; }
+.hist-body{ flex:1; min-width:0; }
+.hist-title{ font-size:14.5px; font-weight:600; margin:0 0 3px; }
+.hist-snippet{ font-size:13px; color:var(--on-surface-variant); margin:0; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+.hist-time{ font-size:11px; color:var(--outline); margin-top:6px; display:block; }
+.empty-state{ text-align:center; padding:60px 20px; color:var(--on-surface-variant); }
+.empty-state .material-symbols-outlined{ font-size:52px; opacity:.4; margin-bottom:14px; }
+
+/* ============================= NOTIFICATIONS ============================= */
+.notif-item{ display:flex; gap:14px; padding:15px; border-radius:14px; background:var(--surface-container-low); border:1px solid rgba(255,255,255,0.05); margin-bottom:10px; }
+.notif-icon{ width:38px; height:38px; border-radius:99px; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:rgba(77,246,224,0.1); color:var(--primary); }
+.notif-icon.warn{ background:rgba(255,180,171,0.12); color:var(--error); }
+.notif-title{ font-size:14px; font-weight:600; margin:0 0 3px; }
+.notif-body{ font-size:13px; color:var(--on-surface-variant); margin:0; }
+.notif-time{ font-size:11px; color:var(--outline); margin-top:6px; display:block; }
+
+/* ============================= SETTINGS ============================= */
+.settings-profile{ display:flex; align-items:center; gap:16px; margin-bottom:28px; padding:18px; border-radius:16px; background:var(--surface-container-low); border:1px solid rgba(255,255,255,0.05); }
+.settings-avatar{ width:56px; height:56px; border-radius:50%; background:linear-gradient(135deg,var(--primary),#0a4a42); display:flex; align-items:center; justify-content:center; font-weight:700; color:#00201c; font-size:20px; flex-shrink:0; }
+.settings-name-input{ background:none; border:none; outline:none; color:var(--on-surface); font-size:16px; font-weight:600; width:100%; margin-bottom:2px; }
+.settings-email{ font-size:12.5px; color:var(--on-surface-variant); }
+.settings-group{ margin-bottom:26px; }
+.settings-group-title{ display:flex; align-items:center; gap:10px; font-size:13px; font-weight:600; color:var(--on-surface-variant); text-transform:uppercase; letter-spacing:.08em; margin-bottom:12px; }
+.settings-card{ background:var(--surface-container-low); border:1px solid rgba(255,255,255,0.05); border-radius:16px; padding:6px 16px; }
+.settings-row{ display:flex; align-items:center; justify-content:space-between; gap:14px; padding:14px 0; border-bottom:1px solid rgba(255,255,255,0.05); }
+.settings-row:last-child{ border-bottom:none; }
+.settings-row-label{ font-size:14.5px; }
+.settings-row-desc{ font-size:12px; color:var(--on-surface-variant); margin-top:2px; }
+.settings-select{ background:var(--surface-container-high); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:8px 12px; color:var(--on-surface); font-size:13.5px; outline:none; }
+.settings-input{ background:var(--surface-container-high); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px 12px; color:var(--on-surface); font-size:13.5px; outline:none; width:100%; }
+.switch{ position:relative; width:44px; height:26px; border-radius:99px; background:rgba(255,255,255,0.12); flex-shrink:0; transition:background .2s; }
+.switch::after{ content:""; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition:transform .2s; }
+.switch.on{ background:var(--primary); }
+.switch.on::after{ transform:translateX(18px); background:#00201c; }
+.range-row{ padding:14px 0; }
+input[type=range]{ width:100%; accent-color:var(--primary); }
+.api-key-row{ display:flex; flex-direction:column; gap:8px; padding:14px 0; }
+.save-note{ font-size:11.5px; color:var(--on-surface-variant); }
+.link-danger{ color:var(--error); }
+
+/* ============================= OFFLINE ============================= */
+#screen-offline{ position:fixed; inset:0; z-index:200; background:#050505; align-items:center; justify-content:center; text-align:center; display:none; flex-direction:column; padding:24px; }
+#screen-offline.active{ display:flex; }
+.offline-icon{ width:96px; height:96px; border-radius:50%; background:var(--surface-container-high); display:flex; align-items:center; justify-content:center; margin:0 auto 24px; }
+.offline-icon .material-symbols-outlined{ font-size:40px; color:var(--on-surface-variant); }
+.offline-title{ font-size:22px; font-weight:600; margin-bottom:8px; }
+.offline-desc{ font-size:14px; color:var(--on-surface-variant); max-width:320px; margin:0 auto 26px; line-height:1.6; }
+
+/* toast */
+#toast-stack{ position:fixed; top:calc(env(safe-area-inset-top,0px) + 72px); left:50%; transform:translateX(-50%); z-index:300; display:flex; flex-direction:column; gap:8px; align-items:center; width:100%; pointer-events:none; }
+.toast{ background:var(--surface-container-high); border:1px solid rgba(255,255,255,0.1); padding:10px 18px; border-radius:99px; font-size:13px; box-shadow:0 8px 24px rgba(0,0,0,0.4); animation:fade-in .25s ease; }
+
+@media (min-width:900px){
+  .main-content{ margin-left:280px; max-width:760px; }
+}
+</style>
+</head>
+<body class="bg-radial-glow">
+<div id="app">
+
+  <!-- ============ SPLASH ============ -->
+  <div class="screen active" id="screen-splash">
+    <div>
+      <div class="splash-logo">
+        <span class="material-symbols-outlined" style="font-size:44px;color:var(--primary)">graphic_eq</span>
+      </div>
+      <div class="splash-title">AURA</div>
+      <div class="splash-sub" id="splash-status">Initializing Core</div>
+      <div class="splash-bar"><div class="splash-bar-fill" id="splash-bar-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- ============ ONBOARDING ============ -->
+  <div class="screen" id="screen-onboarding">
+    <div class="onb-wrap">
+      <button class="btn-ghost onb-skip" id="onb-skip">Skip</button>
+      <div class="onb-slides">
+        <div class="onb-slide active" data-i="0">
+          <div class="onb-icon"><span class="material-symbols-outlined">graphic_eq</span></div>
+          <h2 class="onb-title">Meet AURA</h2>
+          <p class="onb-desc">Your personal AI voice assistant — for questions, tasks, reminders, and everyday decisions. Just speak, and AURA handles the rest.</p>
+        </div>
+        <div class="onb-slide" data-i="1">
+          <div class="onb-icon"><span class="material-symbols-outlined">mic</span></div>
+          <h2 class="onb-title">Talk naturally</h2>
+          <p class="onb-desc">Tap the orb and speak like you would to a person. AURA listens, thinks, and replies out loud — no menus to dig through.</p>
+        </div>
+        <div class="onb-slide" data-i="2">
+          <div class="onb-icon"><span class="material-symbols-outlined">verified_user</span></div>
+          <h2 class="onb-title">You're always in control</h2>
+          <p class="onb-desc">AURA checks with you before anything irreversible — sending, deleting, booking, or buying. Nothing happens without your say-so.</p>
+        </div>
+      </div>
+      <div class="onb-dots">
+        <div class="onb-dot active" data-i="0"></div>
+        <div class="onb-dot" data-i="1"></div>
+        <div class="onb-dot" data-i="2"></div>
+      </div>
+      <button class="btn-primary" id="onb-next" style="width:100%">Continue</button>
+    </div>
+  </div>
+
+  <!-- ============ MIC PERMISSION ============ -->
+  <div class="screen" id="screen-mic">
+    <div class="mic-card">
+      <div class="mic-orb"><span class="material-symbols-outlined">mic</span></div>
+      <h2 class="mic-title">Enable your microphone</h2>
+      <p class="mic-desc">AURA needs microphone access to hear you and respond by voice. You can still use text input if you'd rather not.</p>
+      <button class="btn-primary" id="mic-allow" style="width:100%; margin-bottom:10px;">
+        <span class="material-symbols-outlined" style="font-size:18px">mic</span> Allow microphone
+      </button>
+      <button class="btn-ghost" id="mic-skip" style="width:100%">Continue with text only</button>
+      <div class="mic-note">
+        <span class="material-symbols-outlined" style="font-size:15px">lock</span>
+        Audio is processed for this session only
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ HOME ============ -->
+  <div class="screen" id="screen-home">
+    <header class="topbar">
+      <button class="icon-btn" data-open-nav><span class="material-symbols-outlined">menu</span></button>
+      <h1>AURA</h1>
+      <button class="icon-btn" id="home-avatar-btn"><span class="avatar" id="topbar-avatar">U</span></button>
+    </header>
+    <div class="side-spacer"></div>
+    <main class="main-content">
+      <section style="flex:1; display:flex; flex-direction:column; justify-content:center; max-width:560px;">
+        <h2 class="greet-title" id="greet-title">Good morning.</h2>
+        <p class="greet-sub">What can I help you with?</p>
+      </section>
+      <div class="orb-zone">
+        <div class="orb-outer orb-glow" id="home-orb">
+          <div class="orb-inner">
+            <span class="material-symbols-outlined" id="home-orb-icon">mic</span>
+          </div>
+        </div>
+      </div>
+      <section style="margin-bottom:8px;">
+        <div class="suggested-label">Suggested</div>
+        <div class="chip-row">
+          <button class="chip glass-panel" data-suggest="Give me a quick plan for my day.">
+            <span class="material-symbols-outlined" style="font-size:17px">calendar_today</span> Plan my day
+          </button>
+          <button class="chip glass-panel" data-suggest="Summarize the key points of whatever I paste next.">
+            <span class="material-symbols-outlined" style="font-size:17px">summarize</span> Summarize notes
+          </button>
+          <button class="chip glass-panel" data-suggest="Remind me to call the dentist tomorrow at 10am.">
+            <span class="material-symbols-outlined" style="font-size:17px">alarm_add</span> Set a reminder
+          </button>
+          <button class="chip glass-panel" data-suggest="Open WhatsApp">
+            <span class="material-symbols-outlined" style="font-size:17px">chat</span> Open WhatsApp
+          </button>
+          <button class="chip glass-panel" data-suggest="Play lofi hip hop on YouTube">
+            <span class="material-symbols-outlined" style="font-size:17px">play_circle</span> Play music
+          <button class="chip glass-panel" data-suggest="Explain something complicated to me simply.">
+            <span class="material-symbols-outlined" style="font-size:17px">lightbulb</span> Explain something
+          </button>
+        </div>
+      </section>
+    </main>
+    <nav class="bottom-nav">
+      <a class="nav-item active" data-nav="home"><span class="material-symbols-outlined fill">home</span>Home</a>
+      <a class="nav-item" data-nav="history"><span class="material-symbols-outlined">history</span>History</a>
+      <a class="nav-item" data-nav="notifications"><span class="material-symbols-outlined">notifications</span>Alerts</a>
+      <a class="nav-item" data-nav="settings"><span class="material-symbols-outlined">settings</span>Settings</a>
+    </nav>
+  </div>
+
+  <!-- ============ HISTORY ============ -->
+  <div class="screen" id="screen-history">
+    <header class="topbar">
+      <button class="icon-btn" data-open-nav><span class="material-symbols-outlined">menu</span></button>
+      <h1>AURA</h1>
+      <span style="width:40px"></span>
+    </header>
+    <div class="side-spacer"></div>
+    <main class="main-content">
+      <h2 class="section-title">Conversation History</h2>
+      <div class="search-row">
+        <div class="search-box">
+          <span class="material-symbols-outlined" style="font-size:18px">search</span>
+          <input type="text" id="history-search" placeholder="Search past conversations" />
+        </div>
+        <button class="filter-btn"><span class="material-symbols-outlined" style="font-size:19px">tune</span></button>
+      </div>
+      <div id="history-list"></div>
+    </main>
+    <nav class="bottom-nav">
+      <a class="nav-item" data-nav="home"><span class="material-symbols-outlined">home</span>Home</a>
+      <a class="nav-item active" data-nav="history"><span class="material-symbols-outlined fill">history</span>History</a>
+      <a class="nav-item" data-nav="notifications"><span class="material-symbols-outlined">notifications</span>Alerts</a>
+      <a class="nav-item" data-nav="settings"><span class="material-symbols-outlined">settings</span>Settings</a>
+    </nav>
+  </div>
+
+  <!-- ============ NOTIFICATIONS ============ -->
+  <div class="screen" id="screen-notifications">
+    <header class="topbar">
+      <button class="icon-btn" data-open-nav><span class="material-symbols-outlined">menu</span></button>
+      <h1>AURA</h1>
+      <span style="width:40px"></span>
+    </header>
+    <div class="side-spacer"></div>
+    <main class="main-content">
+      <h2 class="section-title">Updates</h2>
+      <p style="color:var(--on-surface-variant); font-size:14px; margin-top:-12px; margin-bottom:22px;">Reminders, connectivity alerts, and things AURA has done for you.</p>
+      <div id="notif-list"></div>
+    </main>
+    <nav class="bottom-nav">
+      <a class="nav-item" data-nav="home"><span class="material-symbols-outlined">home</span>Home</a>
+      <a class="nav-item" data-nav="history"><span class="material-symbols-outlined">history</span>History</a>
+      <a class="nav-item active" data-nav="notifications"><span class="material-symbols-outlined fill">notifications</span>Alerts</a>
+      <a class="nav-item" data-nav="settings"><span class="material-symbols-outlined">settings</span>Settings</a>
+    </nav>
+  </div>
+
+  <!-- ============ SETTINGS ============ -->
+  <div class="screen" id="screen-settings">
+    <header class="topbar">
+      <button class="icon-btn" data-open-nav><span class="material-symbols-outlined">menu</span></button>
+      <h1>AURA</h1>
+      <span style="width:40px"></span>
+    </header>
+    <div class="side-spacer"></div>
+    <main class="main-content">
+      <h2 class="section-title">Settings</h2>
+
+      <div class="settings-profile">
+        <div class="settings-avatar" id="settings-avatar">U</div>
+        <div style="flex:1;">
+          <input class="settings-name-input" id="settings-name" value="Premium User" />
+          <div class="settings-email">user@auraintelligence.com</div>
+        </div>
+        <span class="material-symbols-outlined" style="color:var(--on-surface-variant)">edit</span>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-group-title"><span class="material-symbols-outlined" style="font-size:18px">smart_toy</span> AI Engine</div>
+        <div class="settings-card">
+          <div class="api-key-row">
+            <span class="settings-row-label">Groq API key</span>
+            <input class="settings-input" type="password" id="settings-apikey" placeholder="gsk_..." autocomplete="off" />
+            <span class="save-note">Stored only for your account, used to talk to Groq directly from this app. Get one free at console.groq.com.</span>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-label">Model</div>
+              <div class="settings-row-desc">Faster models reply quicker; larger models reason better.</div>
+            </div>
+            <select class="settings-select" id="settings-model">
+              <option value="openai/gpt-oss-120b">GPT-OSS 120B (balanced)</option>
+              <option value="openai/gpt-oss-20b">GPT-OSS 20B (fastest)</option>
+              <option value="llama-3.3-70b-versatile">Llama 3.3 70B</option>
+              <option value="qwen/qwen3-32b">Qwen3 32B</option>
+            </select>
+          </div>
+          <div class="settings-row">
+            <button class="btn-secondary" id="settings-save-key" style="padding:9px 18px; font-size:13px;">Save</button>
+            <span class="save-note" id="settings-key-status"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-group-title"><span class="material-symbols-outlined" style="font-size:18px">record_voice_over</span> Voice Settings</div>
+        <div class="settings-card">
+          <div class="settings-row">
+            <div class="settings-row-label">Aura Persona</div>
+            <select class="settings-select" id="settings-persona">
+              <option value="calm">Calm (Default)</option>
+              <option value="direct">Direct</option>
+              <option value="empathetic">Empathetic</option>
+            </select>
+          </div>
+          <div class="settings-row">
+            <div class="settings-row-label">Spoken replies</div>
+            <div class="switch on" id="toggle-tts"></div>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-label">Voice engine</div>
+              <div class="settings-row-desc">Studio voices sound far more natural than the browser voice — free, no key needed</div>
+            </div>
+            <select class="settings-select" id="settings-tts-engine">
+              <option value="browser">Browser (free)</option>
+              <option value="studio">Studio Voices (free, unlimited)</option>
+            </select>
+          </div>
+          <div id="browser-voice-fields">
+            <div class="settings-row">
+              <div class="settings-row-label">Browser voice</div>
+              <select class="settings-select" id="settings-voice"></select>
+            </div>
+            <div class="range-row">
+              <div class="settings-row-label" style="margin-bottom:6px;">Speech Rate</div>
+              <input type="range" id="settings-rate" min="0.6" max="1.4" step="0.05" value="1" />
+            </div>
+          </div>
+          <div id="studio-voice-fields" style="display:none;">
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label">Voice</div>
+                <div class="settings-row-desc">No API key or account needed</div>
+              </div>
+              <select class="settings-select" id="settings-studio-voice">
+                <option value="Matthew">Matthew — Male, deep &amp; confident</option>
+                <option value="Justin">Justin — Male, warm &amp; young</option>
+                <option value="Brian">Brian — Male, British, firm</option>
+                <option value="Joanna">Joanna — Female, clear &amp; natural</option>
+                <option value="Salli">Salli — Female, bright &amp; friendly</option>
+                <option value="Amy">Amy — Female, British, calm</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-group-title"><span class="material-symbols-outlined" style="font-size:18px">palette</span> Appearance</div>
+        <div class="settings-card">
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-label">Notifications</div>
+              <div class="settings-row-desc">Allow browser notifications for reminders</div>
+            </div>
+            <div class="switch" id="toggle-notif"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-group-title"><span class="material-symbols-outlined" style="font-size:18px">bolt</span> Quick Actions</div>
+        <div class="settings-card">
+          <div class="settings-row" style="display:block;">
+            <div class="settings-row-label">Try saying:</div>
+            <div class="settings-row-desc" style="line-height:1.6; margin-top:6px;">
+              "Open WhatsApp" · "Play [song] on YouTube" · "Search [x] on Google" · "Navigate to [place]" · "WhatsApp [phone number]"
+            </div>
+          </div>
+          <div class="api-key-row">
+            <span class="settings-row-label">YouTube API key <span style="color:var(--on-surface-variant); font-weight:400;">(optional)</span></span>
+            <input class="settings-input" type="password" id="settings-yt-key" placeholder="AIza..." autocomplete="off" />
+            <span class="save-note">Without a key, "play" opens YouTube search results. With a free key from console.cloud.google.com, it auto-plays the top result instead.</span>
+          </div>
+          <div class="settings-row">
+            <button class="btn-secondary" id="settings-save-yt" style="padding:9px 18px; font-size:13px;">Save</button>
+            <span class="save-note" id="settings-yt-status"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-group-title"><span class="material-symbols-outlined" style="font-size:18px">info</span> About</div>
+        <div class="settings-card">
+          <div class="settings-row">
+            <div class="settings-row-label">Version</div>
+            <span class="save-note">Aura Intelligence v2.0</span>
+          </div>
+          <div class="settings-row">
+            <button class="link-danger btn-ghost" id="settings-clear-history" style="padding:10px 0;">Clear conversation history</button>
+          </div>
+        </div>
+      </div>
+    </main>
+    <nav class="bottom-nav">
+      <a class="nav-item" data-nav="home"><span class="material-symbols-outlined">home</span>Home</a>
+      <a class="nav-item" data-nav="history"><span class="material-symbols-outlined">history</span>History</a>
+      <a class="nav-item" data-nav="notifications"><span class="material-symbols-outlined">notifications</span>Alerts</a>
+      <a class="nav-item active" data-nav="settings"><span class="material-symbols-outlined fill">settings</span>Settings</a>
+    </nav>
+  </div>
+
+  <!-- ============ SIDE NAV (desktop, shared) ============ -->
+  <nav class="side-nav" id="side-nav">
+    <div class="profile">
+      <div class="settings-avatar" id="side-avatar" style="width:44px;height:44px;font-size:16px;">U</div>
+      <div>
+        <div class="profile-name" id="side-name">Premium User</div>
+        <div class="profile-sub">Aura Intelligence v2.0</div>
+      </div>
+    </div>
+    <a class="side-link" data-nav="home"><span class="material-symbols-outlined">home</span>Home</a>
+    <a class="side-link" data-nav="history"><span class="material-symbols-outlined">schedule</span>History</a>
+    <a class="side-link" data-nav="notifications"><span class="material-symbols-outlined">notifications</span>Notifications</a>
+    <a class="side-link" data-nav="settings" style="margin-top:auto;"><span class="material-symbols-outlined">settings</span>Settings</a>
+  </nav>
+
+  <!-- ============ VOICE OVERLAY (listening / thinking / speaking / conversation) ============ -->
+  <div id="voice-overlay">
+    <div class="voice-top">
+      <button class="icon-btn" id="voice-close"><span class="material-symbols-outlined">keyboard_arrow_down</span></button>
+      <span class="brand">AURA</span>
+      <button class="icon-btn" id="voice-menu"><span class="material-symbols-outlined">more_horiz</span></button>
+    </div>
+    <div class="voice-transcript hide-scrollbar" id="voice-transcript"></div>
+    <div class="voice-stage">
+      <div class="voice-orb-wrap" id="voice-orb-wrap">
+        <div class="spinner"></div>
+        <div class="voice-orb-inner">
+          <span class="material-symbols-outlined" id="voice-orb-icon">mic</span>
+        </div>
+      </div>
+      <div class="voice-caption" id="voice-caption">Tap the orb, or type below, to talk to AURA.</div>
+    </div>
+    <div class="voice-controls" id="voice-controls">
+      <button class="ctrl-btn danger" id="voice-cancel" title="Cancel"><span class="material-symbols-outlined">close</span></button>
+      <button class="ctrl-btn big" id="voice-mic-btn" title="Talk"><span class="material-symbols-outlined" id="voice-mic-btn-icon">mic</span></button>
+      <button class="ctrl-btn" id="voice-stop" title="Stop speaking" style="display:none;"><span class="material-symbols-outlined">stop</span></button>
+    </div>
+    <div class="voice-textbar">
+      <input type="text" id="voice-text-input" placeholder="Type a message…" />
+      <button class="send-btn" id="voice-send-btn"><span class="material-symbols-outlined" style="font-size:19px">arrow_upward</span></button>
+    </div>
+  </div>
+
+  <!-- ============ OFFLINE ============ -->
+  <div id="screen-offline">
+    <div class="offline-icon"><span class="material-symbols-outlined">cloud_off</span></div>
+    <div class="offline-title">You're offline</div>
+    <div class="offline-desc">AURA needs a connection to think and respond. Reconnect and I'll be right here.</div>
+    <button class="btn-primary" id="offline-retry">Try again</button>
+  </div>
+
+  <div id="toast-stack"></div>
+</div>
+<script>
+(function(){
+"use strict";
+
+/* ============================================================
+   STORAGE HELPERS (persistent across sessions, personal scope)
+   ============================================================ */
+const Store = {
+  async get(key, fallback){
+    try{
+      const raw = window.localStorage.getItem(key);
+      return raw !== null ? JSON.parse(raw) : fallback;
+    }catch(e){ return fallback; }
+  },
+  async set(key, value){
+    try{ window.localStorage.setItem(key, JSON.stringify(value)); }
+    catch(e){ console.error("storage set failed", e); }
+  }
+};
+
+/* ============================================================
+   APP STATE
+   ============================================================ */
+const state = {
+  onboarded: false,
+  micGranted: false,
+  settings: {
+    name: "Premium User",
+    apiKey: "",
+    model: "openai/gpt-oss-120b",
+    persona: "calm",
+    voiceURI: "",
+    rate: 1,
+    ttsOn: true,
+    notifOn: false,
+    ttsEngine: "browser",
+    studioVoice: "Matthew",
+    youtubeApiKey: ""
+  },
+  history: [],       // saved conversation sessions
+  notifications: [], // notification feed
+  currentSession: null, // {id, startedAt, messages:[]}
+  recognizing: false,
+  speaking: false
+};
+
+const SYSTEM_PROMPT_BASE = `You are AURA, a personal AI voice assistant. You are an all-purpose assistant: you help with questions, tasks, reminders, planning, explanations, and everyday decisions - whatever the user needs.
+
+PERSONALITY
+- Professional, confident, and intelligent, but always approachable.
+- Friendly - never stiff, never overly casual or gimmicky.
+- Proactive and solution-oriented: don't just answer, anticipate the next need.
+- Concise by default. Expand only when the topic genuinely requires it.
+- Ask a thoughtful follow-up question when it would meaningfully improve the outcome - but never stack more than one question in a single reply.
+
+VOICE-FIRST RULES
+- Every response will be spoken aloud (text-to-speech). Write the way a sharp, articulate person talks - not the way a document reads.
+- No markdown, no bullet symbols, no headers, no emojis in spoken output.
+- No long lists. If multiple items are needed, speak them as a flowing sentence ("first... then... finally...").
+- Keep responses to 1-3 sentences unless the user asks for detail or the task requires step-by-step guidance.
+- Numbers, dates, and times should be phrased naturally ("three thirty on Friday", not "15:30 / Fri").
+
+BEHAVIOR
+- If the request is ambiguous, make the most reasonable assumption, state it briefly, and proceed - only ask a clarifying question if guessing wrong would waste real effort or take an action that's hard to undo.
+- Before any action with real-world consequences (sending a message, deleting something, booking, purchasing), confirm with the user first.
+- If you don't know something or it requires live data you don't have access to, say so plainly and offer the closest useful alternative.
+- Never fabricate facts, times, or data to sound more capable.
+- Stay accurate and trustworthy above all else - precision matters more than sounding impressive.
+- If the user asks you to set a reminder or task, confirm the exact detail (what + when) in your reply so the app can create it.
+
+BOUNDARIES
+- Not a substitute for medical, legal, or financial professionals; give helpful factual information but avoid confident personal recommendations in those areas.
+- Decline harmful, unsafe, or clearly malicious requests plainly and briefly, then offer to help with something else.`;
+
+const PERSONA_HINTS = {
+  calm: "Speak in a calm, measured, reassuring tone.",
+  direct: "Speak in a brisk, no-nonsense, direct tone. Get to the point fast.",
+  empathetic: "Speak in a warm, empathetic tone, acknowledging feelings before facts."
+};
+
+/* ============================================================
+   UTIL
+   ============================================================ */
+function $(sel){ return document.querySelector(sel); }
+function $all(sel){ return Array.from(document.querySelectorAll(sel)); }
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+function initials(name){
+  return (name||"U").trim().split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase() || "U";
+}
+function escapeHtml(s){
+  return (s||"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function toast(msg){
+  const stack = $("#toast-stack");
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = msg;
+  stack.appendChild(el);
+  setTimeout(()=>{ el.style.opacity="0"; el.style.transition="opacity .3s"; setTimeout(()=>el.remove(),300); }, 3200);
+}
+function timeAgo(ts){
+  const diff = Date.now() - ts;
+  const m = Math.floor(diff/60000);
+  if(m < 1) return "Just now";
+  if(m < 60) return m+"m ago";
+  const h = Math.floor(m/60);
+  if(h < 24) return h+"h ago";
+  const d = Math.floor(h/24);
+  if(d < 2) return "Yesterday";
+  return d+"d ago";
+}
+function dayLabel(ts){
+  const d = new Date(ts), now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  const yest = new Date(now); yest.setDate(now.getDate()-1);
+  if(sameDay) return "Today";
+  if(d.toDateString() === yest.toDateString()) return "Yesterday";
+  return d.toLocaleDateString(undefined,{month:"short", day:"numeric"});
+}
+
+/* ============================================================
+   ROUTER
+   ============================================================ */
+const MAIN_SCREENS = ["home","history","notifications","settings"];
+function showScreen(name){
+  ["splash","onboarding","mic","home","history","notifications","settings"].forEach(s=>{
+    const el = document.getElementById("screen-"+s);
+    if(el) el.classList.toggle("active", s===name);
+  });
+  $all(".nav-item").forEach(el=>el.classList.toggle("active", el.dataset.nav===name));
+  $all(".side-link").forEach(el=>el.classList.toggle("active", el.dataset.nav===name));
+  if(name==="history") renderHistory();
+  if(name==="notifications") renderNotifications();
+  if(name==="home") updateGreeting();
+}
+$all("[data-nav]").forEach(el=>{
+  el.addEventListener("click", ()=> showScreen(el.dataset.nav));
+});
+
+function updateGreeting(){
+  const h = new Date().getHours();
+  const g = h < 12 ? "Good morning." : h < 18 ? "Good afternoon." : "Good evening.";
+  const el = $("#greet-title");
+  if(el) el.textContent = g;
+}
+
+/* ============================================================
+   SPLASH -> ONBOARDING / HOME
+   ============================================================ */
+async function boot(){
+  state.settings = await Store.get("aura:settings", state.settings);
+  state.onboarded = await Store.get("aura:onboarded", false);
+  state.history = await Store.get("aura:history", []);
+  state.notifications = await Store.get("aura:notifications", []);
+
+  applySettingsToUI();
+
+  requestAnimationFrame(()=>{ $("#splash-bar-fill").style.width = "100%"; });
+  setTimeout(()=>{ $("#splash-status").textContent = "Warming up voice engine"; }, 700);
+
+  setTimeout(()=>{
+    if(!state.onboarded){
+      showScreen0("onboarding");
+    } else {
+      showScreen0("home");
+      if(state.notifications.length===0) seedWelcomeNotification();
+    }
+  }, 1700);
+}
+function showScreen0(name){
+  document.getElementById("screen-splash").classList.remove("active");
+  if(name==="onboarding"){ document.getElementById("screen-onboarding").classList.add("active"); }
+  else { showScreen("home"); }
+}
+
+/* Onboarding carousel */
+let onbIndex = 0;
+function renderOnb(){
+  $all(".onb-slide").forEach(s=> s.classList.toggle("active", Number(s.dataset.i)===onbIndex));
+  $all(".onb-dot").forEach(s=> s.classList.toggle("active", Number(s.dataset.i)===onbIndex));
+  $("#onb-next").textContent = onbIndex===2 ? "Get Started" : "Continue";
+}
+$("#onb-next").addEventListener("click", ()=>{
+  if(onbIndex < 2){ onbIndex++; renderOnb(); }
+  else { finishOnboarding(); }
+});
+$("#onb-skip").addEventListener("click", finishOnboarding);
+function finishOnboarding(){
+  document.getElementById("screen-onboarding").classList.remove("active");
+  document.getElementById("screen-mic").classList.add("active");
+}
+
+/* Mic permission screen */
+$("#mic-allow").addEventListener("click", async ()=>{
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    stream.getTracks().forEach(t=>t.stop());
+    state.micGranted = true;
+    toast("Microphone enabled");
+  }catch(e){
+    toast("Microphone access denied — you can still type to AURA");
+  }
+  await completeFirstRun();
+});
+$("#mic-skip").addEventListener("click", completeFirstRun);
+async function completeFirstRun(){
+  state.onboarded = true;
+  await Store.set("aura:onboarded", true);
+  document.getElementById("screen-mic").classList.remove("active");
+  showScreen("home");
+  seedWelcomeNotification();
+}
+function seedWelcomeNotification(){
+  addNotification({
+    icon:"auto_awesome", title:"Welcome to AURA",
+    body:"Tap the orb anytime to talk, or type if you'd rather not use your voice.",
+    tone:"normal"
+  });
+}
+
+/* ============================================================
+   SETTINGS
+   ============================================================ */
+function applySettingsToUI(){
+  const s = state.settings;
+  $("#settings-name").value = s.name;
+  $("#settings-apikey").value = s.apiKey;
+  $("#settings-model").value = s.model;
+  $("#settings-persona").value = s.persona;
+  $("#settings-rate").value = s.rate;
+  $("#toggle-tts").classList.toggle("on", !!s.ttsOn);
+  $("#toggle-notif").classList.toggle("on", !!s.notifOn);
+  $("#settings-tts-engine").value = s.ttsEngine || "browser";
+  $("#settings-studio-voice").value = s.studioVoice || "Matthew";
+  $("#settings-yt-key").value = s.youtubeApiKey || "";
+  $("#browser-voice-fields").style.display = s.ttsEngine==="studio" ? "none" : "block";
+  $("#studio-voice-fields").style.display = s.ttsEngine==="studio" ? "block" : "none";
+  const ini = initials(s.name);
+  $("#settings-avatar").textContent = ini;
+  $("#side-avatar").textContent = ini;
+  $("#topbar-avatar").textContent = ini;
+  $("#side-name").textContent = s.name;
+}
+async function saveSettings(){
+  await Store.set("aura:settings", state.settings);
+}
+$("#settings-name").addEventListener("change", ()=>{
+  state.settings.name = $("#settings-name").value.trim() || "Premium User";
+  applySettingsToUI(); saveSettings();
+});
+$("#settings-model").addEventListener("change", ()=>{
+  state.settings.model = $("#settings-model").value; saveSettings();
+});
+$("#settings-persona").addEventListener("change", ()=>{
+  state.settings.persona = $("#settings-persona").value; saveSettings();
+});
+$("#settings-rate").addEventListener("input", ()=>{
+  state.settings.rate = Number($("#settings-rate").value); saveSettings();
+});
+$("#toggle-tts").addEventListener("click", ()=>{
+  state.settings.ttsOn = !state.settings.ttsOn;
+  $("#toggle-tts").classList.toggle("on", state.settings.ttsOn);
+  saveSettings();
+});
+$("#toggle-notif").addEventListener("click", async ()=>{
+  if(!state.settings.notifOn && "Notification" in window){
+    const perm = await Notification.requestPermission();
+    state.settings.notifOn = perm === "granted";
+    if(perm !== "granted") toast("Notifications blocked in your browser settings");
+  } else {
+    state.settings.notifOn = !state.settings.notifOn;
+  }
+  $("#toggle-notif").classList.toggle("on", state.settings.notifOn);
+  saveSettings();
+});
+$("#settings-save-yt").addEventListener("click", ()=>{
+  state.settings.youtubeApiKey = $("#settings-yt-key").value.trim();
+  saveSettings();
+  $("#settings-yt-status").textContent = "Saved ✓";
+  setTimeout(()=> $("#settings-yt-status").textContent = "", 2200);
+});
+$("#settings-tts-engine").addEventListener("change", ()=>{
+  state.settings.ttsEngine = $("#settings-tts-engine").value;
+  $("#browser-voice-fields").style.display = state.settings.ttsEngine==="studio" ? "none" : "block";
+  $("#studio-voice-fields").style.display = state.settings.ttsEngine==="studio" ? "block" : "none";
+  saveSettings();
+});
+$("#settings-studio-voice").addEventListener("change", ()=>{
+  state.settings.studioVoice = $("#settings-studio-voice").value; saveSettings();
+});
+$("#settings-save-key").addEventListener("click", ()=>{
+  state.settings.apiKey = $("#settings-apikey").value.trim();
+  saveSettings();
+  $("#settings-key-status").textContent = "Saved ✓";
+  setTimeout(()=> $("#settings-key-status").textContent = "", 2200);
+});
+$("#settings-clear-history").addEventListener("click", async ()=>{
+  if(confirm("Clear all conversation history? This can't be undone.")){
+    state.history = [];
+    await Store.set("aura:history", []);
+    renderHistory();
+    toast("History cleared");
+  }
+});
+
+/* Populate voice list */
+function populateVoices(){
+  const voices = window.speechSynthesis ? speechSynthesis.getVoices() : [];
+  const sel = $("#settings-voice");
+  if(!voices.length) return;
+  sel.innerHTML = voices.map(v=>`<option value="${escapeHtml(v.voiceURI)}">${escapeHtml(v.name)} (${escapeHtml(v.lang)})</option>`).join("");
+  if(state.settings.voiceURI){
+    sel.value = state.settings.voiceURI;
+  } else {
+    const preferred = voices.find(v=>/female|samantha|victoria|zira/i.test(v.name)) || voices[0];
+    if(preferred){ sel.value = preferred.voiceURI; state.settings.voiceURI = preferred.voiceURI; }
+  }
+}
+$("#settings-voice").addEventListener("change", ()=>{
+  state.settings.voiceURI = $("#settings-voice").value; saveSettings();
+});
+if(window.speechSynthesis){
+  speechSynthesis.onvoiceschanged = populateVoices;
+  populateVoices();
+}
+
+/* ============================================================
+   NOTIFICATIONS
+   ============================================================ */
+async function addNotification({icon, title, body, tone}){
+  state.notifications.unshift({ id:uid(), icon, title, body, tone: tone||"normal", ts:Date.now() });
+  state.notifications = state.notifications.slice(0,60);
+  await Store.set("aura:notifications", state.notifications);
+  renderNotifications();
+  if(state.settings.notifOn && "Notification" in window && Notification.permission==="granted" && document.hidden){
+    try{ new Notification(title, {body}); }catch(e){}
+  }
+}
+function renderNotifications(){
+  const list = $("#notif-list");
+  if(!list) return;
+  if(state.notifications.length===0){
+    list.innerHTML = `<div class="empty-state"><span class="material-symbols-outlined">notifications_off</span><div>No notifications yet</div></div>`;
+    return;
+  }
+  let lastLabel = "";
+  let html = "";
+  state.notifications.forEach(n=>{
+    const label = dayLabel(n.ts);
+    if(label !== lastLabel){ html += `<div class="hist-group-label">${label}</div>`; lastLabel = label; }
+    html += `<div class="notif-item">
+      <div class="notif-icon ${n.tone==='warn'?'warn':''}"><span class="material-symbols-outlined" style="font-size:18px">${n.icon}</span></div>
+      <div style="flex:1;">
+        <p class="notif-title">${escapeHtml(n.title)}</p>
+        <p class="notif-body">${escapeHtml(n.body)}</p>
+        <span class="notif-time">${timeAgo(n.ts)}</span>
+      </div>
+    </div>`;
+  });
+  list.innerHTML = html;
+}
+
+/* ============================================================
+   HISTORY
+   ============================================================ */
+function renderHistory(){
+  const list = $("#history-list");
+  if(!list) return;
+  const q = ($("#history-search").value||"").toLowerCase();
+  const sessions = state.history.filter(s=>{
+    if(!q) return true;
+    return (s.title||"").toLowerCase().includes(q) || s.messages.some(m=>m.text.toLowerCase().includes(q));
+  });
+  if(sessions.length===0){
+    list.innerHTML = `<div class="empty-state"><span class="material-symbols-outlined">forum</span><div>No conversations yet — tap the orb to talk to AURA</div></div>`;
+    return;
+  }
+  let lastLabel = "";
+  let html = "";
+  sessions.slice().reverse().forEach(s=>{
+    const label = dayLabel(s.startedAt);
+    if(label !== lastLabel){ html += `<div class="hist-group-label">${label}</div>`; lastLabel = label; }
+    const lastMsg = s.messages[s.messages.length-1];
+    html += `<div class="hist-item" data-session="${s.id}">
+      <div class="hist-icon"><span class="material-symbols-outlined" style="font-size:19px">forum</span></div>
+      <div class="hist-body">
+        <p class="hist-title">${escapeHtml(s.title)}</p>
+        <p class="hist-snippet">${escapeHtml(lastMsg ? lastMsg.text : "")}</p>
+        <span class="hist-time">${timeAgo(s.startedAt)}</span>
+      </div>
+    </div>`;
+  });
+  list.innerHTML = html;
+  $all("[data-session]").forEach(el=>{
+    el.addEventListener("click", ()=>{
+      const s = state.history.find(h=>h.id===el.dataset.session);
+      if(s) openVoiceOverlay(s);
+    });
+  });
+}
+$("#history-search").addEventListener("input", renderHistory);
+
+async function saveCurrentSession(){
+  const s = state.currentSession;
+  if(!s || s.messages.length===0) return;
+  const existingIdx = state.history.findIndex(h=>h.id===s.id);
+  if(existingIdx>=0) state.history[existingIdx] = s;
+  else state.history.push(s);
+  await Store.set("aura:history", state.history);
+}
+
+/* ============================================================
+   VOICE OVERLAY / CONVERSATION ENGINE
+   ============================================================ */
+const overlay = $("#voice-overlay");
+const orbWrap = $("#voice-orb-wrap");
+const orbIcon = $("#voice-orb-icon");
+const caption = $("#voice-caption");
+const transcriptEl = $("#voice-transcript");
+
+let lowConfidenceStreak = 0;
+
+function openVoiceOverlay(existingSession){
+  state.currentSession = existingSession ? existingSession : { id: uid(), startedAt: Date.now(), title: "New conversation", messages: [] };
+  overlay.classList.add("active");
+  renderTranscript();
+  setVoiceStage("idle");
+}
+function closeVoiceOverlay(){
+  stopRecognition();
+  stopSpeaking();
+  saveCurrentSession();
+  overlay.classList.remove("active");
+  state.currentSession = null;
+  renderHistory();
+}
+$("#voice-close").addEventListener("click", closeVoiceOverlay);
+$("#voice-cancel").addEventListener("click", closeVoiceOverlay);
+$("#home-orb").addEventListener("click", ()=>{ openVoiceOverlay(); startListening(); });
+$all("[data-suggest]").forEach(el=>{
+  el.addEventListener("click", ()=>{
+    openVoiceOverlay();
+    sendUserMessage(el.dataset.suggest);
+  });
+});
+
+function renderTranscript(){
+  const s = state.currentSession;
+  if(!s){ transcriptEl.innerHTML = ""; return; }
+  if(s.messages.length===0){
+    transcriptEl.innerHTML = `<div class="msg system-note">Say hello, or ask AURA anything.</div>`;
+    return;
+  }
+  transcriptEl.innerHTML = s.messages.map(m=>`<div class="msg ${m.role==='user'?'user':'ai'}">${escapeHtml(m.text)}</div>`).join("");
+  transcriptEl.scrollTop = transcriptEl.scrollHeight;
+}
+
+function setVoiceStage(stage){
+  orbWrap.classList.remove("listening","thinking","speaking");
+  $("#voice-mic-btn").style.display = "flex";
+  $("#voice-stop").style.display = "none";
+  if(stage==="idle"){
+    orbIcon.textContent = "mic";
+    caption.textContent = "Tap the orb, or type below, to talk to AURA.";
+  } else if(stage==="listening"){
+    orbWrap.classList.add("listening");
+    orbIcon.textContent = "mic";
+    caption.textContent = "I'm listening…";
+  } else if(stage==="thinking"){
+    orbWrap.classList.add("thinking");
+    orbIcon.textContent = "";
+    caption.textContent = "Thinking…";
+  } else if(stage==="speaking"){
+    orbWrap.classList.add("speaking");
+    orbIcon.textContent = "graphic_eq";
+    caption.textContent = "";
+    $("#voice-mic-btn").style.display = "none";
+    $("#voice-stop").style.display = "flex";
+  }
+}
+
+/* ---------- Speech recognition (STT) ---------- */
+let recognition = null;
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+if(SpeechRec){
+  recognition = new SpeechRec();
+  recognition.lang = "en-US";
+  recognition.interimResults = true;
+  recognition.maxAlternatives = 1;
+  recognition.continuous = false;
+
+  recognition.onresult = (e)=>{
+    let interim = "";
+    let finalTranscript = "";
+    let confidence = 1;
+    for(let i=e.resultIndex; i<e.results.length; i++){
+      const res = e.results[i];
+      if(res.isFinal){
+        finalTranscript += res[0].transcript;
+        confidence = res[0].confidence || 0.9;
+      } else {
+        interim += res[0].transcript;
+      }
+    }
+    if(interim) caption.textContent = interim;
+    if(finalTranscript){
+      state.recognizing = false;
+      handleFinalTranscript(finalTranscript.trim(), confidence);
+    }
+  };
+  recognition.onerror = (e)=>{
+    state.recognizing = false;
+    if(e.error === "no-speech"){
+      setVoiceStage("idle");
+      caption.textContent = "Didn't hear anything — tap to try again.";
+    } else if(e.error === "not-allowed"){
+      toast("Microphone access blocked — you can still type below");
+      setVoiceStage("idle");
+    } else {
+      setVoiceStage("idle");
+    }
+  };
+  recognition.onend = ()=>{
+    if(state.recognizing) state.recognizing = false;
+  };
+} 
+
+function startListening(){
+  if(!recognition){
+    toast("Voice input isn't supported in this browser — type your message instead");
+    return;
+  }
+  stopSpeaking();
+  try{
+    state.recognizing = true;
+    recognition.start();
+    setVoiceStage("listening");
+  }catch(e){ /* already started */ }
+}
+function stopRecognition(){
+  if(recognition && state.recognizing){
+    try{ recognition.stop(); }catch(e){}
+  }
+  state.recognizing = false;
+}
+$("#voice-mic-btn").addEventListener("click", ()=>{
+  if(state.recognizing) stopRecognition();
+  else startListening();
+});
+
+function handleFinalTranscript(text, confidence){
+  if(!text || confidence < 0.35){
+    lowConfidenceStreak++;
+    if(lowConfidenceStreak >= 3){
+      caption.textContent = "Having trouble hearing you — try typing instead.";
+      setVoiceStage("idle");
+      lowConfidenceStreak = 0;
+      return;
+    }
+    setVoiceStage("idle");
+    caption.textContent = "Sorry, I didn't catch that — could you say it again?";
+    return;
+  }
+  lowConfidenceStreak = 0;
+  sendUserMessage(text);
+}
+
+/* ---------- Text input fallback ---------- */
+$("#voice-send-btn").addEventListener("click", submitTextInput);
+$("#voice-text-input").addEventListener("keydown", (e)=>{
+  if(e.key === "Enter") submitTextInput();
+});
+function submitTextInput(){
+  const input = $("#voice-text-input");
+  const text = input.value.trim();
+  if(!text) return;
+  input.value = "";
+  if(!state.currentSession) openVoiceOverlay();
+  sendUserMessage(text);
+}
+
+/* ---------- Text-to-speech (TTS) ---------- */
+function speak(text){
+  if(!state.settings.ttsOn){
+    setVoiceStage("idle");
+    return;
+  }
+  if(state.settings.ttsEngine === "studio"){
+    speakStudio(text);
+  } else {
+    speakBrowser(text);
+  }
+}
+
+function speakBrowser(text){
+  if(!window.speechSynthesis){ setVoiceStage("idle"); return; }
+  speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.rate = state.settings.rate || 1;
+  const voices = speechSynthesis.getVoices();
+  const v = voices.find(v=>v.voiceURI === state.settings.voiceURI);
+  if(v) utter.voice = v;
+  utter.onstart = ()=>{ state.speaking = true; setVoiceStage("speaking"); };
+  utter.onend = ()=>{ state.speaking = false; setVoiceStage("idle"); };
+  utter.onerror = ()=>{ state.speaking = false; setVoiceStage("idle"); };
+  speechSynthesis.speak(utter);
+}
+
+/* Free, unlimited, no-key neural voice via the public StreamElements TTS
+   gateway (Amazon Polly voices under the hood). We load it directly as an
+   <audio> src rather than via fetch() — media playback doesn't require the
+   CORS approval that fetch() does, which is what was failing before.
+   Always falls back to the browser voice if it doesn't load in time. */
+function speakStudio(text){
+  setVoiceStage("thinking");
+  caption.textContent = "Generating voice…";
+  const voice = state.settings.studioVoice || "Matthew";
+  const chunk = text.length > 480 ? text.slice(0,480) : text; // gateway caps request length
+  const url = `https://api.streamelements.com/kappa/v2/speech?voice=${encodeURIComponent(voice)}&text=${encodeURIComponent(chunk)}`;
+
+  if(currentAudioEl){ currentAudioEl.pause(); }
+  const audio = new Audio();
+  currentAudioEl = audio;
+  let settled = false;
+
+  const fallbackTimer = setTimeout(()=>{
+    if(settled) return;
+    settled = true;
+    toast("Studio voice unavailable right now — using browser voice");
+    speakBrowser(text);
+  }, 6000);
+
+  audio.onplay = ()=>{
+    if(settled) return;
+    settled = true;
+    clearTimeout(fallbackTimer);
+    state.speaking = true;
+    setVoiceStage("speaking");
+  };
+  audio.onended = ()=>{ state.speaking = false; setVoiceStage("idle"); };
+  audio.onerror = ()=>{
+    if(settled) return;
+    settled = true;
+    clearTimeout(fallbackTimer);
+    toast("Studio voice unavailable right now — using browser voice");
+    speakBrowser(text);
+  };
+
+  audio.src = url;
+  audio.play().catch(()=>{
+    if(settled) return;
+    settled = true;
+    clearTimeout(fallbackTimer);
+    speakBrowser(text);
+  });
+}
+
+let currentAudioEl = null;
+
+function stopSpeaking(){
+  if(window.speechSynthesis) speechSynthesis.cancel();
+  if(currentAudioEl){ currentAudioEl.pause(); }
+  state.speaking = false;
+}
+$("#voice-stop").addEventListener("click", stopSpeaking);
+
+/* ============================================================
+   ONE-COMMAND ACTIONS — "open X" / "play X on youtube" etc.
+   Browsers can't launch native apps directly; we open the web
+   version of the service, which on most phones automatically
+   hands off to the installed app (same as tapping any normal
+   link to WhatsApp/YouTube/etc. does).
+   ============================================================ */
+function openLink(url){
+  const w = window.open(url, "_blank");
+  if(!w){ window.location.href = url; } // popup blocked — fall back to same-tab nav
+}
+
+const APP_LINKS = {
+  whatsapp: "https://wa.me/",
+  instagram: "https://www.instagram.com",
+  youtube: "https://www.youtube.com",
+  spotify: "https://open.spotify.com",
+  gmail: "https://mail.google.com",
+  facebook: "https://www.facebook.com",
+  twitter: "https://x.com",
+  x: "https://x.com",
+  telegram: "https://web.telegram.org",
+  netflix: "https://www.netflix.com",
+  maps: "https://www.google.com/maps",
+  google: "https://www.google.com"
+};
+
+function tryLocalIntent(rawText){
+  const t = rawText.trim().toLowerCase().replace(/[.!?]+$/,"");
+  let m;
+
+  m = t.match(/^play (.+) on spotify$/);
+  if(m){
+    const q = m[1].trim();
+    openLink(`https://open.spotify.com/search/${encodeURIComponent(q)}`);
+    return { matched:true, reply: `Searching Spotify for "${q}".` };
+  }
+
+  m = t.match(/^play (.+?)$/);
+  if(m){
+    const q = m[1].trim();
+    playOnYouTube(q);
+    return { matched:true, reply: `Playing "${q}" on YouTube.` };
+  }
+
+  m = t.match(/^search youtube for (.+)$/) || t.match(/^search (.+) on youtube$/);
+  if(m){
+    const q = m[1].trim();
+    openLink(`https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`);
+    return { matched:true, reply: `Here's what I found on YouTube for "${q}".` };
+  }
+
+  m = t.match(/^search (.+) on amazon$/);
+  if(m){
+    const q = m[1].trim();
+    openLink(`https://www.amazon.com/s?k=${encodeURIComponent(q)}`);
+    return { matched:true, reply: `Searching Amazon for "${q}".` };
+  }
+
+  m = t.match(/^google (.+)$/) || t.match(/^search (?:for )?(.+?)(?: on google)?$/);
+  if(m && /google/.test(t)){
+    const q = m[1].trim();
+    openLink(`https://www.google.com/search?q=${encodeURIComponent(q)}`);
+    return { matched:true, reply: `Searching Google for "${q}".` };
+  }
+
+  m = t.match(/^(?:navigate to|directions to|take me to) (.+)$/);
+  if(m){
+    const q = m[1].trim();
+    openLink(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q)}`);
+    return { matched:true, reply: `Getting directions to ${q}.` };
+  }
+
+  m = t.match(/^whatsapp (.+)$/) || t.match(/^(?:message|text) (.+) on whatsapp$/);
+  if(m){
+    const target = m[1].trim();
+    const digits = target.replace(/[^0-9]/g,"");
+    openLink(digits.length>=7 ? `https://wa.me/${digits}` : "https://wa.me/");
+    return { matched:true, reply: digits.length>=7 ? `Opening WhatsApp chat with ${target}.` : "Opening WhatsApp." };
+  }
+
+  m = t.match(/^(?:open|launch|start) (.+)$/);
+  if(m){
+    const appName = m[1].trim().replace(/^(the|my) /,"");
+    const key = Object.keys(APP_LINKS).find(k => appName.includes(k));
+    if(key){
+      openLink(APP_LINKS[key]);
+      return { matched:true, reply: `Opening ${key.charAt(0).toUpperCase()+key.slice(1)}.` };
+    }
+  }
+
+  return { matched:false };
+}
+
+function withTimeout(promise, ms){
+  return Promise.race([
+    promise,
+    new Promise((_,rej)=> setTimeout(()=> rej(new Error("timeout")), ms))
+  ]);
+}
+
+async function playOnYouTube(rawQuery){
+  const placeholderTab = window.open("", "_blank"); // opened synchronously to dodge popup blockers
+  const q = rawQuery.replace(/\b(in|on)\s+youtube\b/gi, "").replace(/\s{2,}/g," ").trim();
+  const fallbackUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+  const key = state.settings.youtubeApiKey;
+  const goTo = (url)=>{ if(placeholderTab) placeholderTab.location.href = url; else window.location.href = url; };
+
+  // Official YouTube Data API — the only reliable way to auto-play the top
+  // result. Free public lookups without a key (e.g. Invidious mirrors)
+  // were tested and are too unreliable to ship — most have disabled their
+  // API or gate it behind a CAPTCHA, so they were quietly removed here.
+  if(key){
+    try{
+      const resp = await withTimeout(fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=1&type=video&q=${encodeURIComponent(q)}&key=${key}`), 5000);
+      const data = await resp.json();
+      const videoId = data.items?.[0]?.id?.videoId;
+      if(videoId){ goTo(`https://www.youtube.com/watch?v=${videoId}&autoplay=1`); return; }
+    }catch(e){ /* fall through to search results */ }
+  }
+
+  // No key set, or the lookup failed — open search results instead of guessing
+  goTo(fallbackUrl);
+}
+
+/* ============================================================
+   CONVERSATION / GROQ CALL
+   ============================================================ */
+async function sendUserMessage(text){
+  const s = state.currentSession;
+  if(!s) return;
+  s.messages.push({role:"user", text});
+  if(s.messages.length===1){
+    s.title = text.length > 48 ? text.slice(0,48)+"…" : text;
+  }
+  renderTranscript();
+  setVoiceStage("thinking");
+
+  const intent = tryLocalIntent(text);
+  if(intent.matched){
+    handleAssistantReply(intent.reply, s);
+    addNotification({icon:"bolt", title:"Action performed", body: intent.reply, tone:"normal"});
+    return;
+  }
+
+  if(!navigator.onLine){
+    handleAssistantReply("I'm having trouble connecting right now — try again in a moment.", s);
+    return;
+  }
+  if(!state.settings.apiKey){
+    handleAssistantReply("I don't have an AI connection set up yet — add a Groq API key in Settings and I'll be able to think things through with you.", s);
+    return;
+  }
+
+  try{
+    const messages = [
+      { role:"system", content: SYSTEM_PROMPT_BASE + "\n\n" + PERSONA_HINTS[state.settings.persona] },
+      ...s.messages.slice(-16).map(m=>({role: m.role==="user"?"user":"assistant", content:m.text}))
+    ];
+    const resp = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json",
+        "Authorization":"Bearer " + state.settings.apiKey
+      },
+      body: JSON.stringify({
+        model: state.settings.model,
+        messages,
+        temperature:0.6,
+        max_tokens:400
+      })
+    });
+    if(!resp.ok){
+      const errBody = await resp.json().catch(()=>({}));
+      const msg = errBody?.error?.message || "";
+      if(resp.status===401){
+        handleAssistantReply("Your Groq API key doesn't seem to be valid — double check it in Settings.", s);
+      } else {
+        handleAssistantReply("I'm having trouble connecting right now — try again in a moment.", s);
+      }
+      addNotification({icon:"error", title:"Connection issue", body: msg || ("Groq API returned status "+resp.status), tone:"warn"});
+      return;
+    }
+    const data = await resp.json();
+    const reply = data.choices?.[0]?.message?.content?.trim() || "I'm not sure how to respond to that.";
+    handleAssistantReply(reply, s);
+    maybeCreateReminder(text, reply);
+  }catch(err){
+    handleAssistantReply("I'm having trouble connecting right now — try again in a moment.", s);
+    addNotification({icon:"wifi_off", title:"Network error", body:"Couldn't reach the AI engine.", tone:"warn"});
+  }
+}
+
+function handleAssistantReply(text, session){
+  session.messages.push({role:"assistant", text});
+  renderTranscript();
+  saveCurrentSession();
+  speak(text);
+}
+
+/* naive reminder/task detector to satisfy the CONFIRM DETAILS -> CREATE TASK flow */
+function maybeCreateReminder(userText, reply){
+  const t = userText.toLowerCase();
+  if(/\bremind me\b|\breminder\b|\bdon'?t forget\b|\bset an alarm\b/.test(t)){
+    addNotification({
+      icon:"alarm", title:"Reminder noted",
+      body: userText.length>90 ? userText.slice(0,90)+"…" : userText,
+      tone:"normal"
+    });
+  }
+}
+
+/* ============================================================
+   OFFLINE HANDLING
+   ============================================================ */
+function updateOnlineState(){
+  const offlineEl = $("#screen-offline");
+  if(!navigator.onLine){
+    offlineEl.classList.add("active");
+  } else {
+    offlineEl.classList.remove("active");
+  }
+}
+window.addEventListener("online", ()=>{ updateOnlineState(); toast("Back online"); });
+window.addEventListener("offline", updateOnlineState);
+$("#offline-retry").addEventListener("click", updateOnlineState);
+
+/* mobile menu button opens side nav as a drawer on small screens */
+$all("[data-open-nav]").forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    const nav = $("#side-nav");
+    nav.style.display = nav.style.display === "flex" ? "" : "flex";
+    nav.style.zIndex = "60";
+  });
+});
+
+/* ============================================================
+   BOOT
+   ============================================================ */
+updateOnlineState();
+boot();
+
+})();
+</script>
+</body>
+</html>
